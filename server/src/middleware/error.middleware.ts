@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
@@ -83,6 +84,18 @@ function normalizeError(error: unknown): NormalizedError {
       statusCode: 400,
       code: 'DATABASE_VALIDATION_ERROR',
       message: 'Invalid database query parameters',
+      isOperational: true,
+    };
+  }
+
+  if (error instanceof multer.MulterError) {
+    return {
+      statusCode: error.code === 'LIMIT_FILE_SIZE' ? 413 : 400,
+      code: 'FILE_UPLOAD_ERROR',
+      message:
+        error.code === 'LIMIT_FILE_SIZE'
+          ? 'Uploaded file exceeds the maximum allowed size'
+          : error.message,
       isOperational: true,
     };
   }

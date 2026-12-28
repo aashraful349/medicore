@@ -1,0 +1,17 @@
+import { Calendar, FileText, LayoutDashboard, Receipt } from 'lucide-react';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+
+export function PatientLayout() {
+  return (
+    <DashboardShell
+      role="PATIENT"
+      accentLabel="Patient Portal"
+      navItems={[
+        { label: 'Overview', to: '/patient/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { label: 'Appointments', to: '/patient/appointments', icon: <Calendar className="h-4 w-4" /> },
+        { label: 'Lab Reports', to: '/patient/reports', icon: <FileText className="h-4 w-4" /> },
+        { label: 'Billing & Receipts', to: '/patient/billing', icon: <Receipt className="h-4 w-4" /> },
+      ]}
+    />
+  );
+}

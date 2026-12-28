@@ -1,0 +1,163 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
+import { AdminLayout } from '@/layouts/AdminLayout';
+import { AuthLayout } from '@/layouts/AuthLayout';
+import { DoctorLayout } from '@/layouts/DoctorLayout';
+import { LabReviewerLayout } from '@/layouts/LabReviewerLayout';
+import { LabTechnicianLayout } from '@/layouts/LabTechnicianLayout';
+import { PatientLayout } from '@/layouts/PatientLayout';
+import { ReceptionistLayout } from '@/layouts/ReceptionistLayout';
+import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { SectionPlaceholderPage } from '@/pages/common/SectionPlaceholderPage';
+import { NotFoundPage, UnauthorizedPage } from '@/pages/common/StatusPages';
+import { DoctorDashboardPage } from '@/pages/doctor/DoctorDashboardPage';
+import { LabReviewerDashboardPage } from '@/pages/laboratory/LabReviewerDashboardPage';
+import { LabTechnicianDashboardPage } from '@/pages/laboratory/LabTechnicianDashboardPage';
+import { PatientDashboardPage } from '@/pages/patient/PatientDashboardPage';
+import { ReceptionistDashboardPage } from '@/pages/receptionist/ReceptionistDashboardPage';
+import { ProtectedRoute, PublicOnlyRoute } from '@/routes/ProtectedRoute';
+import { ROLE_DEFAULT_ROUTES } from '@/types/auth.types';
+
+function RootRedirect() {
+  const { user, isAuthenticated } = useAuth();
+  if (isAuthenticated && user) {
+    return <Navigate to={ROLE_DEFAULT_ROUTES[user.role]} replace />;
+  }
+  return <Navigate to="/login" replace />;
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<RootRedirect />} />
+
+        {/* Public Auth Routes */}
+        <Route element={<PublicOnlyRoute />}>
+          <Route element={<AuthLayout />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
+        </Route>
+
+        {/* Patient Portal */}
+        <Route element={<ProtectedRoute allowedRoles={['PATIENT']} />}>
+          <Route path="/patient" element={<PatientLayout />}>
+            <Route path="dashboard" element={<PatientDashboardPage />} />
+            <Route
+              path="appointments"
+              element={<SectionPlaceholderPage title="Appointments" description="Book and manage your appointments across MediCore branches." />}
+            />
+            <Route
+              path="reports"
+              element={<SectionPlaceholderPage title="Lab Reports" description="View and download published diagnostic reports." />}
+            />
+            <Route
+              path="billing"
+              element={<SectionPlaceholderPage title="Billing & Receipts" description="View invoices, pay online, and download receipts." />}
+            />
+          </Route>
+        </Route>
+
+        {/* Receptionist Workspace */}
+        <Route element={<ProtectedRoute allowedRoles={['RECEPTIONIST']} />}>
+          <Route path="/receptionist" element={<ReceptionistLayout />}>
+            <Route path="dashboard" element={<ReceptionistDashboardPage />} />
+            <Route
+              path="patients"
+              element={<SectionPlaceholderPage title="Patients" description="Register and search centralized patient profiles." />}
+            />
+            <Route
+              path="appointments"
+              element={<SectionPlaceholderPage title="Appointments" description="Schedule, confirm, and manage branch appointments." />}
+            />
+            <Route
+              path="queues"
+              element={<SectionPlaceholderPage title="Live Queue" description="Issue serial tokens and call next patients." />}
+            />
+            <Route
+              path="billing"
+              element={<SectionPlaceholderPage title="Billing & Invoices" description="Generate invoices, record partial payments, and request refunds." />}
+            />
+          </Route>
+        </Route>
+
+        {/* Doctor Workspace */}
+        <Route element={<ProtectedRoute allowedRoles={['DOCTOR']} />}>
+          <Route path="/doctor" element={<DoctorLayout />}>
+            <Route path="dashboard" element={<DoctorDashboardPage />} />
+            <Route
+              path="schedule"
+              element={<SectionPlaceholderPage title="My Schedule" description="Manage your branch schedules and availability." />}
+            />
+            <Route
+              path="queue"
+              element={<SectionPlaceholderPage title="Patient Queue" description="Call next patients and update consultation progress." />}
+            />
+            <Route
+              path="diagnostics"
+              element={<SectionPlaceholderPage title="Diagnostic Orders" description="Order lab tests and review published patient reports." />}
+            />
+          </Route>
+        </Route>
+
+        {/* Laboratory Technician & Reviewer Workspaces */}
+        <Route element={<ProtectedRoute allowedRoles={['LAB_TECHNICIAN']} />}>
+          <Route path="/laboratory" element={<LabTechnicianLayout />}>
+            <Route path="technician" element={<LabTechnicianDashboardPage />} />
+            <Route
+              path="samples"
+              element={<SectionPlaceholderPage title="Sample Queue" description="Collect samples and update processing statuses." />}
+            />
+            <Route
+              path="drafts"
+              element={<SectionPlaceholderPage title="Draft Reports" description="Enter results, attach files, and submit reports for review." />}
+            />
+          </Route>
+        </Route>
+
+        <Route element={<ProtectedRoute allowedRoles={['LAB_REVIEWER']} />}>
+          <Route path="/laboratory" element={<LabReviewerLayout />}>
+            <Route path="reviewer" element={<LabReviewerDashboardPage />} />
+            <Route
+              path="approvals"
+              element={<SectionPlaceholderPage title="Pending Approvals" description="Approve, reject, or request revisions on submitted reports." />}
+            />
+            <Route
+              path="published"
+              element={<SectionPlaceholderPage title="Published Reports" description="Audit released diagnostic reports." />}
+            />
+          </Route>
+        </Route>
+
+        {/* Administrator Workspace */}
+        <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route path="dashboard" element={<AdminDashboardPage />} />
+            <Route
+              path="branches"
+              element={<SectionPlaceholderPage title="Branches" description="Manage clinic branches and user branch access." />}
+            />
+            <Route
+              path="staff"
+              element={<SectionPlaceholderPage title="Staff & Doctors" description="Manage doctor profiles, specializations, and staff assignments." />}
+            />
+            <Route
+              path="analytics"
+              element={<SectionPlaceholderPage title="Analytics" description="Explore branch, revenue, diagnostic, and doctor analytics." />}
+            />
+            <Route
+              path="audit-logs"
+              element={<SectionPlaceholderPage title="Audit Logs" description="Inspect immutable system audit trails." />}
+            />
+          </Route>
+        </Route>
+
+        <Route path="/unauthorized" element={<UnauthorizedPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

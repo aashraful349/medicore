@@ -1,0 +1,17 @@
+import { CalendarClock, ClipboardList, LayoutDashboard, Stethoscope } from 'lucide-react';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+
+export function DoctorLayout() {
+  return (
+    <DashboardShell
+      role="DOCTOR"
+      accentLabel="Clinical Console"
+      navItems={[
+        { label: 'Overview', to: '/doctor/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { label: 'My Schedule', to: '/doctor/schedule', icon: <CalendarClock className="h-4 w-4" /> },
+        { label: 'Patient Queue', to: '/doctor/queue', icon: <Stethoscope className="h-4 w-4" /> },
+        { label: 'Diagnostic Orders', to: '/doctor/diagnostics', icon: <ClipboardList className="h-4 w-4" /> },
+      ]}
+    />
+  );
+}
