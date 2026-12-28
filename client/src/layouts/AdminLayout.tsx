@@ -10,6 +10,7 @@ export function AdminLayout() {
       navItems={[
         { label: 'Overview', to: '/admin/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'Branches', to: '/admin/branches', icon: <Building2 className="h-4 w-4" /> },
+        { label: 'Patients', to: '/admin/patients', icon: <Users className="h-4 w-4" /> },
         { label: 'Staff & Doctors', to: '/admin/staff', icon: <Users className="h-4 w-4" /> },
         { label: 'Analytics', to: '/admin/analytics', icon: <BarChart3 className="h-4 w-4" /> },
         { label: 'Audit Logs', to: '/admin/audit-logs', icon: <ShieldCheck className="h-4 w-4" /> },

@@ -10,6 +10,8 @@ import { ReceptionistLayout } from '@/layouts/ReceptionistLayout';
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { PatientDetailPage } from '@/pages/common/PatientDetailPage';
+import { PatientsDirectoryPage } from '@/pages/common/PatientsDirectoryPage';
 import { ProfilePage } from '@/pages/common/ProfilePage';
 import { SectionPlaceholderPage } from '@/pages/common/SectionPlaceholderPage';
 import { NotFoundPage, UnauthorizedPage } from '@/pages/common/StatusPages';
@@ -17,6 +19,7 @@ import { DoctorDashboardPage } from '@/pages/doctor/DoctorDashboardPage';
 import { LabReviewerDashboardPage } from '@/pages/laboratory/LabReviewerDashboardPage';
 import { LabTechnicianDashboardPage } from '@/pages/laboratory/LabTechnicianDashboardPage';
 import { PatientDashboardPage } from '@/pages/patient/PatientDashboardPage';
+import { PatientSelfProfilePage } from '@/pages/patient/PatientSelfProfilePage';
 import { ReceptionistDashboardPage } from '@/pages/receptionist/ReceptionistDashboardPage';
 import { ProtectedRoute, PublicOnlyRoute } from '@/routes/ProtectedRoute';
 import { ROLE_DEFAULT_ROUTES } from '@/types/auth.types';
@@ -47,6 +50,7 @@ export function AppRouter() {
         <Route element={<ProtectedRoute allowedRoles={['PATIENT']} />}>
           <Route path="/patient" element={<PatientLayout />}>
             <Route path="dashboard" element={<PatientDashboardPage />} />
+            <Route path="medical-profile" element={<PatientSelfProfilePage />} />
             <Route
               path="appointments"
               element={<SectionPlaceholderPage title="Appointments" description="Book and manage your appointments across MediCore branches." />}
@@ -67,10 +71,8 @@ export function AppRouter() {
         <Route element={<ProtectedRoute allowedRoles={['RECEPTIONIST']} />}>
           <Route path="/receptionist" element={<ReceptionistLayout />}>
             <Route path="dashboard" element={<ReceptionistDashboardPage />} />
-            <Route
-              path="patients"
-              element={<SectionPlaceholderPage title="Patients" description="Register and search centralized patient profiles." />}
-            />
+            <Route path="patients" element={<PatientsDirectoryPage />} />
+            <Route path="patients/:patientId" element={<PatientDetailPage />} />
             <Route
               path="appointments"
               element={<SectionPlaceholderPage title="Appointments" description="Schedule, confirm, and manage branch appointments." />}
@@ -99,6 +101,8 @@ export function AppRouter() {
               path="queue"
               element={<SectionPlaceholderPage title="Patient Queue" description="Call next patients and update consultation progress." />}
             />
+            <Route path="patients" element={<PatientsDirectoryPage />} />
+            <Route path="patients/:patientId" element={<PatientDetailPage />} />
             <Route
               path="diagnostics"
               element={<SectionPlaceholderPage title="Diagnostic Orders" description="Order lab tests and review published patient reports." />}
@@ -146,6 +150,8 @@ export function AppRouter() {
               path="branches"
               element={<SectionPlaceholderPage title="Branches" description="Manage clinic branches and user branch access." />}
             />
+            <Route path="patients" element={<PatientsDirectoryPage />} />
+            <Route path="patients/:patientId" element={<PatientDetailPage />} />
             <Route
               path="staff"
               element={<SectionPlaceholderPage title="Staff & Doctors" description="Manage doctor profiles, specializations, and staff assignments." />}
