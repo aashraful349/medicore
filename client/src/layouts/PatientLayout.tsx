@@ -6,6 +6,7 @@ export function PatientLayout() {
     <DashboardShell
       role="PATIENT"
       accentLabel="Patient Portal"
+      profilePath="/patient/profile"
       navItems={[
         { label: 'Overview', to: '/patient/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'Appointments', to: '/patient/appointments', icon: <Calendar className="h-4 w-4" /> },

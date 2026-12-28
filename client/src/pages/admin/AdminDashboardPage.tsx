@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Building2, Server, ShieldCheck } from 'lucide-react';
+import { Activity, Building2, DollarSign, Users } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -13,14 +13,31 @@ import { ErrorState, LoadingState } from '@/components/common/StateViews';
 import { StatCard } from '@/components/common/StatCard';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
+import { useAuth } from '@/hooks/useAuth';
 import { getApiErrorMessage } from '@/services/api-client';
+import { dashboardService } from '@/services/dashboard.service';
 import { healthService } from '@/services/health.service';
 
 export function AdminDashboardPage() {
+  const { selectedBranchId } = useAuth();
+
   const healthQuery = useQuery({
     queryKey: ['system-health'],
     queryFn: () => healthService.check(),
   });
+
+  const overviewQuery = useQuery({
+    queryKey: ['admin-analytics-overview', selectedBranchId],
+    queryFn: () => dashboardService.getAnalyticsOverview(selectedBranchId),
+  });
+
+  const dailyQuery = useQuery({
+    queryKey: ['admin-analytics-daily', selectedBranchId],
+    queryFn: () => dashboardService.getDailyAppointments(selectedBranchId),
+  });
+
+  const isLoading = healthQuery.isLoading || overviewQuery.isLoading || dailyQuery.isLoading;
+  const firstError = overviewQuery.error ?? healthQuery.error ?? dailyQuery.error;
 
   return (
     <div className="space-y-6">
@@ -38,57 +55,68 @@ export function AdminDashboardPage() {
         )}
       </div>
 
-      {healthQuery.isLoading && <LoadingState message="Checking backend API connectivity..." />}
-      {healthQuery.isError && (
+      {isLoading && <LoadingState message="Loading MediCore system analytics..." />}
+
+      {!isLoading && firstError && (
         <ErrorState
-          title="Backend connection unavailable"
-          message={getApiErrorMessage(healthQuery.error)}
-          onRetry={() => void healthQuery.refetch()}
+          title="Could not load administration metrics"
+          message={getApiErrorMessage(firstError)}
+          onRetry={() => {
+            void healthQuery.refetch();
+            void overviewQuery.refetch();
+            void dailyQuery.refetch();
+          }}
         />
       )}
 
-      {healthQuery.data && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatCard
-            label="Backend Service"
-            value={healthQuery.data.service}
-            hint={`Environment: ${healthQuery.data.environment}`}
-            icon={<Server className="h-5 w-5" />}
-          />
-          <StatCard
-            label="Database Status"
-            value={healthQuery.data.checks.database}
-            hint={`Uptime: ${healthQuery.data.uptimeSeconds}s`}
-            icon={<ShieldCheck className="h-5 w-5" />}
-          />
-          <StatCard
-            label="Multi-Branch Ready"
-            value="Active"
-            hint="Connect /api/v1/analytics/branches"
-            icon={<Building2 className="h-5 w-5" />}
-          />
-        </div>
-      )}
-
-      <Card>
-        <CardHeader
-          title="Branch Analytics Overview"
-          description="Recharts container configured for /api/v1/analytics endpoints."
-        />
-        <CardContent>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={[]}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="period" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} />
-                <Tooltip />
-                <Bar dataKey="total" fill="#0f766e" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+      {!isLoading && !firstError && overviewQuery.data && (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Total Patients"
+              value={overviewQuery.data.totalPatients}
+              icon={<Users className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Total Appointments"
+              value={overviewQuery.data.totalAppointments}
+              icon={<Activity className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Diagnostic Orders"
+              value={overviewQuery.data.totalTestOrders}
+              icon={<Building2 className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Total Collected"
+              value={`$${overviewQuery.data.financials.totalPaid}`}
+              hint={`Outstanding: $${overviewQuery.data.financials.outstandingBalance}`}
+              icon={<DollarSign className="h-5 w-5" />}
+            />
           </div>
-        </CardContent>
-      </Card>
+
+          <Card>
+            <CardHeader
+              title="Daily Appointments"
+              description="Aggregated appointment volume from /api/v1/analytics/appointments/daily."
+            />
+            <CardContent>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dailyQuery.data ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="period" stroke="#64748b" fontSize={12} />
+                    <YAxis stroke="#64748b" fontSize={12} />
+                    <Tooltip />
+                    <Bar dataKey="total" name="Total" fill="#0f766e" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="completed" name="Completed" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

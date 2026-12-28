@@ -6,6 +6,7 @@ export function LabReviewerLayout() {
     <DashboardShell
       role="LAB_REVIEWER"
       accentLabel="Report Review"
+      profilePath="/laboratory/reviewer-profile"
       navItems={[
         { label: 'Review Queue', to: '/laboratory/reviewer', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'Pending Approvals', to: '/laboratory/approvals', icon: <CheckSquare className="h-4 w-4" /> },

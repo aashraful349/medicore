@@ -6,6 +6,7 @@ export function DoctorLayout() {
     <DashboardShell
       role="DOCTOR"
       accentLabel="Clinical Console"
+      profilePath="/doctor/profile"
       navItems={[
         { label: 'Overview', to: '/doctor/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'My Schedule', to: '/doctor/schedule', icon: <CalendarClock className="h-4 w-4" /> },

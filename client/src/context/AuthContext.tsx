@@ -26,6 +26,7 @@ export interface AuthContextValue {
   login: (payload: LoginRequest) => Promise<AuthUser>;
   register: (payload: RegisterRequest) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
 
@@ -89,6 +90,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearSession]);
 
+  const logoutAll = useCallback(async () => {
+    try {
+      await authService.logoutAll();
+    } finally {
+      clearSession();
+    }
+  }, [clearSession]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -99,9 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      logoutAll,
       refreshSession,
     }),
-    [user, isInitializing, selectedBranchId, login, register, logout, refreshSession],
+    [user, isInitializing, selectedBranchId, login, register, logout, logoutAll, refreshSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

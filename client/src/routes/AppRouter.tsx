@@ -10,6 +10,7 @@ import { ReceptionistLayout } from '@/layouts/ReceptionistLayout';
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { ProfilePage } from '@/pages/common/ProfilePage';
 import { SectionPlaceholderPage } from '@/pages/common/SectionPlaceholderPage';
 import { NotFoundPage, UnauthorizedPage } from '@/pages/common/StatusPages';
 import { DoctorDashboardPage } from '@/pages/doctor/DoctorDashboardPage';
@@ -58,6 +59,7 @@ export function AppRouter() {
               path="billing"
               element={<SectionPlaceholderPage title="Billing & Receipts" description="View invoices, pay online, and download receipts." />}
             />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
@@ -81,6 +83,7 @@ export function AppRouter() {
               path="billing"
               element={<SectionPlaceholderPage title="Billing & Invoices" description="Generate invoices, record partial payments, and request refunds." />}
             />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
@@ -100,6 +103,7 @@ export function AppRouter() {
               path="diagnostics"
               element={<SectionPlaceholderPage title="Diagnostic Orders" description="Order lab tests and review published patient reports." />}
             />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
@@ -115,6 +119,7 @@ export function AppRouter() {
               path="drafts"
               element={<SectionPlaceholderPage title="Draft Reports" description="Enter results, attach files, and submit reports for review." />}
             />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
@@ -129,6 +134,7 @@ export function AppRouter() {
               path="published"
               element={<SectionPlaceholderPage title="Published Reports" description="Audit released diagnostic reports." />}
             />
+            <Route path="reviewer-profile" element={<ProfilePage />} />
           </Route>
         </Route>
 
@@ -152,6 +158,7 @@ export function AppRouter() {
               path="audit-logs"
               element={<SectionPlaceholderPage title="Audit Logs" description="Inspect immutable system audit trails." />}
             />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
 

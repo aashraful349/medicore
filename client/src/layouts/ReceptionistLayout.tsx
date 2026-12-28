@@ -6,6 +6,7 @@ export function ReceptionistLayout() {
     <DashboardShell
       role="RECEPTIONIST"
       accentLabel="Front Desk"
+      profilePath="/receptionist/profile"
       navItems={[
         { label: 'Overview', to: '/receptionist/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'Patients', to: '/receptionist/patients', icon: <Users className="h-4 w-4" /> },

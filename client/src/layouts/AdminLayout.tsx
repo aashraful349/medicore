@@ -6,6 +6,7 @@ export function AdminLayout() {
     <DashboardShell
       role="ADMIN"
       accentLabel="Administration"
+      profilePath="/admin/profile"
       navItems={[
         { label: 'Overview', to: '/admin/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
         { label: 'Branches', to: '/admin/branches', icon: <Building2 className="h-4 w-4" /> },
