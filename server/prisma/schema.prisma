@@ -1,0 +1,10 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Business models (users, patients, doctors, appointments, diagnostics, queues, etc.)
+// will be added here in subsequent phases.
