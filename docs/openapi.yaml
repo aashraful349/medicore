@@ -1,0 +1,1492 @@
+openapi: 3.0.3
+info:
+  title: MediCore Backend API
+  version: 1.0.0
+  description: >
+    REST API specification for MediCore — a multi-branch healthcare and diagnostic center
+    management system built with Express, TypeScript, PostgreSQL, Prisma ORM, and Socket.IO.
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local development server
+
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Branches
+  - name: Patients
+  - name: Doctors
+  - name: Appointments
+  - name: Queues
+  - name: Diagnostic Tests
+  - name: Diagnostic Orders & Samples
+  - name: Diagnostic Reports
+  - name: Billing - Invoices
+  - name: Billing - Payments
+  - name: Billing - Refunds
+  - name: Notifications
+  - name: Audit Logs
+  - name: Analytics
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: medicore_refresh_token
+  schemas:
+    ApiSuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          nullable: true
+        meta:
+          type: object
+          additionalProperties: true
+    ApiError:
+      type: object
+      required: [success, message, code]
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        code:
+          type: string
+          example: BAD_REQUEST
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        requestId:
+          type: string
+  responses:
+    Unauthorized:
+      description: Missing, invalid, or expired access token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Insufficient role, branch, or resource permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: Requested resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ValidationError:
+      description: Zod validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Service and database health check
+      parameters:
+        - in: query
+          name: checkDb
+          schema:
+            type: string
+            enum: ['true', 'false']
+            default: 'true'
+      responses:
+        '200':
+          description: Service healthy
+        '503':
+          description: Database unreachable (degraded)
+
+  # --------------------------------------------------------------------------
+  # Authentication
+  # --------------------------------------------------------------------------
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a new PATIENT account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, firstName, lastName, dateOfBirth, gender]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                firstName: { type: string }
+                lastName: { type: string }
+                phone: { type: string }
+                dateOfBirth: { type: string, format: date }
+                gender: { type: string, enum: [MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY] }
+                registeredBranchId: { type: string, format: uuid }
+      responses:
+        '201': { description: Account registered; sets HTTP-only refresh cookie }
+        '409': { description: Duplicate email or phone }
+        '429': { description: Rate limit exceeded }
+
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Log in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Returns accessToken + user and sets HTTP-only refresh cookie }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: Rate limit exceeded }
+
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rotate refresh token cookie and issue a new access token
+      security: [{ RefreshCookie: [] }]
+      responses:
+        '200': { description: Token rotated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke current refresh token and clear cookie
+      responses:
+        '200': { description: Logged out }
+
+  /auth/logout-all:
+    post:
+      tags: [Authentication]
+      summary: Revoke all active refresh tokens for current user
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: All sessions revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/forgot-password:
+    post:
+      tags: [Authentication]
+      summary: Request password reset token (development simulation)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { description: Reset instructions generated }
+
+  /auth/reset-password:
+    post:
+      tags: [Authentication]
+      summary: Reset password using reset token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        '200': { description: Password updated and active sessions revoked }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get current authenticated user profile
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: User profile returned }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # --------------------------------------------------------------------------
+  # Branches
+  # --------------------------------------------------------------------------
+  /branches:
+    get:
+      tags: [Branches]
+      summary: List branches
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: query, name: search, schema: { type: string } }
+        - { in: query, name: city, schema: { type: string } }
+        - { in: query, name: includeInactive, schema: { type: string, enum: ['true', 'false'] } }
+        - { in: query, name: page, schema: { type: integer, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, default: 20 } }
+      responses:
+        '200': { description: Branch list }
+    post:
+      tags: [Branches]
+      summary: Create branch (ADMIN)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, addressLine1, city, phone]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                addressLine1: { type: string }
+                city: { type: string }
+                phone: { type: string }
+                timezone: { type: string, default: UTC }
+      responses:
+        '201': { description: Branch created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /branches/{branchId}:
+    get:
+      tags: [Branches]
+      summary: Get branch by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: branchId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Branch details }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Branches]
+      summary: Update branch (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: branchId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Branch updated }
+
+  /branches/{branchId}/users:
+    get:
+      tags: [Branches]
+      summary: List users assigned to branch (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: branchId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: User branch access list }
+    post:
+      tags: [Branches]
+      summary: Assign user to branch (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: branchId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string, format: uuid }
+                isPrimary: { type: boolean, default: false }
+      responses:
+        '201': { description: User assigned }
+
+  /branches/{branchId}/users/{userId}:
+    delete:
+      tags: [Branches]
+      summary: Revoke user access from branch (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: branchId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: userId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Access revoked }
+
+  # --------------------------------------------------------------------------
+  # Patients
+  # --------------------------------------------------------------------------
+  /patients:
+    post:
+      tags: [Patients]
+      summary: Register centralized patient (RECEPTIONIST, ADMIN)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName, dateOfBirth, gender, phone]
+              properties:
+                registeredBranchId: { type: string, format: uuid }
+                firstName: { type: string }
+                lastName: { type: string }
+                dateOfBirth: { type: string, format: date }
+                gender: { type: string, enum: [MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY] }
+                phone: { type: string }
+                email: { type: string, format: email }
+      responses:
+        '201': { description: Patient registered with unique patientCode }
+    get:
+      tags: [Patients]
+      summary: Search patients by name, phone, email, or patientCode
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: query, name: search, schema: { type: string } }
+        - { in: query, name: patientCode, schema: { type: string } }
+        - { in: query, name: phone, schema: { type: string } }
+        - { in: query, name: email, schema: { type: string } }
+        - { in: query, name: branchId, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Matching patients }
+
+  /patients/{patientId}:
+    get:
+      tags: [Patients]
+      summary: Get patient profile
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Patient profile }
+    patch:
+      tags: [Patients]
+      summary: Update patient profile
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Patient updated }
+
+  /patients/{patientId}/appointments:
+    get:
+      tags: [Patients]
+      summary: View patient appointment history across branches
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Appointment history }
+
+  # --------------------------------------------------------------------------
+  # Doctors & Specializations
+  # --------------------------------------------------------------------------
+  /doctors/specializations:
+    get:
+      tags: [Doctors]
+      summary: List specializations
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Specializations list }
+    post:
+      tags: [Doctors]
+      summary: Create specialization (ADMIN)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '201': { description: Specialization created }
+
+  /doctors/specializations/{specializationId}:
+    patch:
+      tags: [Doctors]
+      summary: Update specialization (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: specializationId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Specialization updated }
+
+  /doctors:
+    post:
+      tags: [Doctors]
+      summary: Create doctor profile (ADMIN)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Doctor created }
+    get:
+      tags: [Doctors]
+      summary: List/search doctors
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: query, name: search, schema: { type: string } }
+        - { in: query, name: branchId, schema: { type: string, format: uuid } }
+        - { in: query, name: specializationId, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Doctors list }
+
+  /doctors/{doctorId}:
+    get:
+      tags: [Doctors]
+      summary: Get doctor profile
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Doctor profile }
+    patch:
+      tags: [Doctors]
+      summary: Update doctor profile (Owner DOCTOR or ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Doctor updated }
+
+  /doctors/{doctorId}/branches:
+    post:
+      tags: [Doctors]
+      summary: Assign doctor to branch (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branchId]
+              properties:
+                branchId: { type: string, format: uuid }
+                roomNumber: { type: string }
+                consultationFee: { type: string }
+      responses:
+        '201': { description: Doctor assigned to branch }
+
+  /doctors/{doctorId}/branches/{branchId}:
+    delete:
+      tags: [Doctors]
+      summary: Deactivate doctor-branch assignment (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: branchId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Assignment deactivated }
+
+  /doctors/{doctorId}/schedules:
+    get:
+      tags: [Doctors]
+      summary: List doctor schedules
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Doctor schedules }
+    post:
+      tags: [Doctors]
+      summary: Create branch schedule for doctor
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branchId, dayOfWeek, startTime, endTime]
+              properties:
+                branchId: { type: string, format: uuid }
+                dayOfWeek: { type: integer, minimum: 0, maximum: 6 }
+                startTime: { type: string, example: '09:00' }
+                endTime: { type: string, example: '13:00' }
+                slotDurationMinutes: { type: integer, default: 15 }
+      responses:
+        '201': { description: Schedule created }
+        '409': { description: Overlapping schedule on same weekday }
+
+  /doctors/{doctorId}/schedules/{scheduleId}:
+    patch:
+      tags: [Doctors]
+      summary: Update doctor schedule (branch-scoped for RECEPTIONIST)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: scheduleId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Schedule updated }
+
+  /doctors/{doctorId}/availability:
+    get:
+      tags: [Doctors]
+      summary: Get open booking slots for doctor at branch on date
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: branchId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: date, required: true, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Available slots }
+
+  /doctors/{doctorId}/appointments:
+    get:
+      tags: [Doctors]
+      summary: View doctor appointment history
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Doctor appointments }
+
+  # --------------------------------------------------------------------------
+  # Appointments
+  # --------------------------------------------------------------------------
+  /appointments:
+    post:
+      tags: [Appointments]
+      summary: Concurrency-safe appointment booking
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctorId, branchId, scheduledStartAt, scheduledEndAt]
+              properties:
+                patientId: { type: string, format: uuid }
+                doctorId: { type: string, format: uuid }
+                branchId: { type: string, format: uuid }
+                scheduledStartAt: { type: string, format: date-time }
+                scheduledEndAt: { type: string, format: date-time }
+                type: { type: string, enum: [IN_PERSON, FOLLOW_UP, TELECONSULTATION, DIAGNOSTIC_REFERRAL] }
+                reason: { type: string }
+      responses:
+        '201': { description: Appointment booked }
+        '409': { description: Doctor already has an overlapping appointment }
+    get:
+      tags: [Appointments]
+      summary: Search & filter appointments
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: query, name: patientId, schema: { type: string, format: uuid } }
+        - { in: query, name: doctorId, schema: { type: string, format: uuid } }
+        - { in: query, name: branchId, schema: { type: string, format: uuid } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: date, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Appointments list }
+
+  /appointments/by-patient/{patientId}:
+    get:
+      tags: [Appointments]
+      summary: Get appointments by patient
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Patient appointments }
+
+  /appointments/by-doctor/{doctorId}:
+    get:
+      tags: [Appointments]
+      summary: Get appointments by doctor
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: doctorId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Doctor appointments }
+
+  /appointments/by-branch/{branchId}:
+    get:
+      tags: [Appointments]
+      summary: Get appointments by branch
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: branchId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Branch appointments }
+
+  /appointments/by-date/{date}:
+    get:
+      tags: [Appointments]
+      summary: Get appointments by date (YYYY-MM-DD)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: date, required: true, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Appointments on date }
+
+  /appointments/{appointmentId}:
+    get:
+      tags: [Appointments]
+      summary: Get appointment by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: appointmentId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Appointment details }
+
+  /appointments/{appointmentId}/confirm:
+    patch:
+      tags: [Appointments]
+      summary: Confirm a PENDING appointment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: appointmentId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Appointment confirmed }
+
+  /appointments/{appointmentId}/reschedule:
+    patch:
+      tags: [Appointments]
+      summary: Concurrency-safe appointment rescheduling
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: appointmentId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduledStartAt, scheduledEndAt]
+              properties:
+                scheduledStartAt: { type: string, format: date-time }
+                scheduledEndAt: { type: string, format: date-time }
+                branchId: { type: string, format: uuid }
+      responses:
+        '200': { description: Rescheduled }
+        '409': { description: Overlapping slot conflict }
+
+  /appointments/{appointmentId}/cancel:
+    patch:
+      tags: [Appointments]
+      summary: Cancel appointment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: appointmentId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cancellationReason]
+              properties:
+                cancellationReason: { type: string }
+      responses:
+        '200': { description: Cancelled }
+
+  /appointments/{appointmentId}/status:
+    patch:
+      tags: [Appointments]
+      summary: Update appointment status
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: appointmentId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [CHECKED_IN, IN_CONSULTATION, COMPLETED, NO_SHOW] }
+                notes: { type: string }
+      responses:
+        '200': { description: Status updated }
+
+  # --------------------------------------------------------------------------
+  # Queues
+  # --------------------------------------------------------------------------
+  /queues:
+    post:
+      tags: [Queues]
+      summary: Create queue entry with atomic branch/day serial
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branchId, patientId]
+              properties:
+                branchId: { type: string, format: uuid }
+                patientId: { type: string, format: uuid }
+                doctorId: { type: string, format: uuid }
+                queueType: { type: string, enum: [CONSULTATION, DIAGNOSTIC, PHARMACY, BILLING] }
+                priority: { type: string, enum: [NORMAL, URGENT, EMERGENCY] }
+                appointmentId: { type: string, format: uuid }
+      responses:
+        '201': { description: Queue entry created and Socket.IO event emitted }
+
+  /queues/snapshot:
+    get:
+      tags: [Queues]
+      summary: Fetch current queue snapshot for reconnection recovery
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: query, name: branchId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: queueType, schema: { type: string } }
+        - { in: query, name: doctorId, schema: { type: string, format: uuid } }
+        - { in: query, name: queueDate, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Queue snapshot with summary and estimated wait times }
+
+  /queues/call-next:
+    post:
+      tags: [Queues]
+      summary: Call next waiting patient by priority & serial
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branchId]
+              properties:
+                branchId: { type: string, format: uuid }
+                queueType: { type: string, default: CONSULTATION }
+                doctorId: { type: string, format: uuid }
+      responses:
+        '200': { description: Next patient called }
+
+  /queues/patients/{patientId}/position:
+    get:
+      tags: [Queues]
+      summary: Get patient active queue positions and wait times
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Patient queue positions }
+
+  /queues/{queueEntryId}/position:
+    get:
+      tags: [Queues]
+      summary: Get queue entry position and estimated wait time
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: queueEntryId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Queue position }
+
+  /queues/{queueEntryId}/assign-doctor:
+    patch:
+      tags: [Queues]
+      summary: Assign doctor to queue entry
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: queueEntryId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctorId]
+              properties:
+                doctorId: { type: string, format: uuid }
+                roomNumber: { type: string }
+      responses:
+        '200': { description: Doctor assigned }
+
+  /queues/{queueEntryId}/status:
+    patch:
+      tags: [Queues]
+      summary: Update queue entry status (accepts IN_PROGRESS alias for IN_SERVICE)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: queueEntryId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [WAITING, CALLED, IN_SERVICE, IN_PROGRESS, COMPLETED, SKIPPED, CANCELLED] }
+      responses:
+        '200': { description: Status updated }
+
+  /queues/{queueEntryId}/start:
+    post:
+      tags: [Queues]
+      summary: Start consultation/service (IN_SERVICE)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: queueEntryId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Started }
+
+  /queues/{queueEntryId}/complete:
+    post:
+      tags: [Queues]
+      summary: Complete queue entry
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: queueEntryId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Completed }
+
+  /queues/{queueEntryId}/skip:
+    post:
+      tags: [Queues]
+      summary: Skip queue entry
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: queueEntryId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Skipped }
+
+  /queues/{queueEntryId}/cancel:
+    post:
+      tags: [Queues]
+      summary: Cancel queue entry
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: queueEntryId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Cancelled }
+
+  # --------------------------------------------------------------------------
+  # Diagnostics
+  # --------------------------------------------------------------------------
+  /diagnostics/tests:
+    get:
+      tags: [Diagnostic Tests]
+      summary: Search & filter diagnostic tests
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Diagnostic tests list }
+    post:
+      tags: [Diagnostic Tests]
+      summary: Create diagnostic test (ADMIN)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Test created }
+
+  /diagnostics/tests/{testId}:
+    get:
+      tags: [Diagnostic Tests]
+      summary: Get diagnostic test by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: testId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Diagnostic test }
+    patch:
+      tags: [Diagnostic Tests]
+      summary: Update diagnostic test (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: testId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Test updated }
+
+  /diagnostics/orders:
+    post:
+      tags: [Diagnostic Orders & Samples]
+      summary: Create multi-test diagnostic order
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientId, branchId, diagnosticTestIds]
+              properties:
+                patientId: { type: string, format: uuid }
+                branchId: { type: string, format: uuid }
+                doctorId: { type: string, format: uuid }
+                priority: { type: string, enum: [ROUTINE, URGENT, STAT] }
+                diagnosticTestIds: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '201': { description: Order created }
+    get:
+      tags: [Diagnostic Orders & Samples]
+      summary: List diagnostic orders
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Diagnostic orders }
+
+  /diagnostics/orders/patients/{patientId}:
+    get:
+      tags: [Diagnostic Orders & Samples]
+      summary: View diagnostic orders for a patient
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Patient diagnostic orders }
+
+  /diagnostics/orders/{orderId}:
+    get:
+      tags: [Diagnostic Orders & Samples]
+      summary: Get diagnostic order by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: orderId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Diagnostic order }
+
+  /diagnostics/orders/{orderId}/items/{itemId}/assign-technician:
+    patch:
+      tags: [Diagnostic Orders & Samples]
+      summary: Assign LAB_TECHNICIAN to order item
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: orderId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: itemId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [technicianUserId]
+              properties:
+                technicianUserId: { type: string, format: uuid }
+      responses:
+        '200': { description: Technician assigned }
+
+  /diagnostics/orders/{orderId}/samples:
+    post:
+      tags: [Diagnostic Orders & Samples]
+      summary: Collect sample for order
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: orderId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sampleType]
+              properties:
+                sampleType: { type: string }
+                testOrderItemId: { type: string, format: uuid }
+                storageLocation: { type: string }
+      responses:
+        '201': { description: Sample collected }
+
+  /diagnostics/samples/{sampleId}/status:
+    patch:
+      tags: [Diagnostic Orders & Samples]
+      summary: Update sample status (accepts PROCESSING alias for IN_TESTING)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: sampleId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [COLLECTED, RECEIVED, IN_TESTING, PROCESSING, REJECTED, DISPOSED] }
+                rejectionReason: { type: string }
+      responses:
+        '200': { description: Sample status updated }
+
+  /diagnostics/orders/{orderId}/items/{itemId}/result:
+    patch:
+      tags: [Diagnostic Orders & Samples]
+      summary: Enter test result for order item
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: orderId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: itemId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resultValue]
+              properties:
+                resultValue: { type: string }
+                resultUnit: { type: string }
+                abnormalFlag: { type: string, enum: [NORMAL, LOW, HIGH, CRITICAL, ABNORMAL] }
+      responses:
+        '200': { description: Result recorded }
+
+  /diagnostics/reports:
+    post:
+      tags: [Diagnostic Reports]
+      summary: Create diagnostic report draft
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [testOrderId]
+              properties:
+                testOrderId: { type: string, format: uuid }
+                summary: { type: string }
+                findings: { type: string }
+                interpretation: { type: string }
+      responses:
+        '201': { description: Draft report created }
+    get:
+      tags: [Diagnostic Reports]
+      summary: List diagnostic reports (patients see published only)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Reports list }
+
+  /diagnostics/reports/{reportId}:
+    get:
+      tags: [Diagnostic Reports]
+      summary: Get diagnostic report details
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Report details }
+    patch:
+      tags: [Diagnostic Reports]
+      summary: Update draft or revision-requested report
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Report updated }
+
+  /diagnostics/reports/{reportId}/attachment:
+    post:
+      tags: [Diagnostic Reports]
+      summary: Upload PDF/PNG/JPEG report attachment (max 10 MB)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: Attachment uploaded }
+    get:
+      tags: [Diagnostic Reports]
+      summary: Download report attachment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Binary file stream }
+
+  /diagnostics/reports/{reportId}/submit:
+    post:
+      tags: [Diagnostic Reports]
+      summary: Submit report for reviewer evaluation
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Report submitted }
+
+  /diagnostics/reports/{reportId}/review:
+    post:
+      tags: [Diagnostic Reports]
+      summary: Approve, reject, or request revision (LAB_REVIEWER, ADMIN; self-approval blocked)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, reviewComments]
+              properties:
+                decision: { type: string, enum: [APPROVED, REJECTED, REVISION_REQUESTED] }
+                reviewComments: { type: string }
+      responses:
+        '200': { description: Review decision recorded }
+
+  /diagnostics/reports/{reportId}/publish:
+    post:
+      tags: [Diagnostic Reports]
+      summary: Publish approved report and notify patient
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Report published }
+
+  # --------------------------------------------------------------------------
+  # Billing, Payments & Refunds
+  # --------------------------------------------------------------------------
+  /billing/invoices:
+    post:
+      tags: [Billing - Invoices]
+      summary: Generate invoice with multiple items using exact Decimal calculations
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientId, branchId, items]
+              properties:
+                patientId: { type: string, format: uuid }
+                branchId: { type: string, format: uuid }
+                discountAmount: { type: string, example: '10.00' }
+                taxAmount: { type: string, example: '0.00' }
+                items: { type: array, items: { type: object } }
+      responses:
+        '201': { description: Invoice generated }
+    get:
+      tags: [Billing - Invoices]
+      summary: List/search invoices
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Invoices list }
+
+  /billing/invoices/{invoiceId}:
+    get:
+      tags: [Billing - Invoices]
+      summary: Get invoice by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: invoiceId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Invoice details }
+
+  /billing/invoices/{invoiceId}/items:
+    post:
+      tags: [Billing - Invoices]
+      summary: Add line item to unpaid invoice
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: invoiceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Item added and totals recalculated }
+
+  /billing/invoices/{invoiceId}/status:
+    patch:
+      tags: [Billing - Invoices]
+      summary: Issue DRAFT invoice or VOID unpaid invoice
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: invoiceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ISSUED, VOID] }
+                voidReason: { type: string }
+      responses:
+        '200': { description: Invoice status updated }
+
+  /billing/invoices/{invoiceId}/payments:
+    post:
+      tags: [Billing - Payments]
+      summary: Record full or partial payment with idempotency support
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: invoiceId, required: true, schema: { type: string, format: uuid } }
+        - { in: header, name: Idempotency-Key, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, method]
+              properties:
+                amount: { type: string, example: '75.00' }
+                method: { type: string, enum: [CASH, CARD, MOBILE_BANKING, MOBILE_MONEY, ONLINE, BANK_TRANSFER, INSURANCE] }
+                idempotencyKey: { type: string }
+      responses:
+        '201': { description: Payment recorded and balance updated }
+
+  /billing/payments:
+    get:
+      tags: [Billing - Payments]
+      summary: List payment history
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Payment history }
+
+  /billing/payments/{paymentId}/receipt:
+    get:
+      tags: [Billing - Payments]
+      summary: Generate payment receipt
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: paymentId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Payment receipt }
+
+  /billing/invoices/{invoiceId}/refunds:
+    post:
+      tags: [Billing - Refunds]
+      summary: Request refund for a SUCCEEDED payment
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: invoiceId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paymentId, amount, reason]
+              properties:
+                paymentId: { type: string, format: uuid }
+                amount: { type: string }
+                reason: { type: string }
+      responses:
+        '201': { description: Refund requested }
+
+  /billing/refunds:
+    get:
+      tags: [Billing - Refunds]
+      summary: List refunds
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Refunds list }
+
+  /billing/refunds/{refundId}/review:
+    post:
+      tags: [Billing - Refunds]
+      summary: Approve & process or reject refund (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: refundId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVED, REJECTED] }
+                rejectedReason: { type: string }
+      responses:
+        '200': { description: Refund reviewed }
+
+  # --------------------------------------------------------------------------
+  # Notifications, Audit Logs & Analytics
+  # --------------------------------------------------------------------------
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List current user's notifications
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Notification list with unreadCount }
+
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all notifications as read
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Marked as read }
+
+  /notifications/{notificationId}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark a single notification as read
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: notificationId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Marked as read }
+
+  /notifications/reminders:
+    post:
+      tags: [Notifications]
+      summary: Trigger upcoming appointment reminders
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                branchId: { type: string, format: uuid }
+                hoursAhead: { type: integer, default: 24 }
+      responses:
+        '200': { description: Reminders dispatched }
+
+  /audit-logs:
+    get:
+      tags: [Audit Logs]
+      summary: List append-only audit logs (ADMIN)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Audit logs }
+
+  /audit-logs/{auditLogId}:
+    get:
+      tags: [Audit Logs]
+      summary: Get audit log entry by ID (ADMIN)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: path, name: auditLogId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Audit log entry }
+
+  /analytics/overview:
+    get:
+      tags: [Analytics]
+      summary: Total patients, appointments, diagnostic orders, and financial summary
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { in: query, name: branchId, schema: { type: string, format: uuid } }
+        - { in: query, name: fromDate, schema: { type: string, format: date-time } }
+        - { in: query, name: toDate, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: Overview metrics }
+
+  /analytics/appointments/daily:
+    get:
+      tags: [Analytics]
+      summary: Daily appointment counts
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Daily appointment metrics }
+
+  /analytics/appointments/monthly:
+    get:
+      tags: [Analytics]
+      summary: Monthly appointment counts
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Monthly appointment metrics }
+
+  /analytics/revenue:
+    get:
+      tags: [Analytics]
+      summary: Revenue, outstanding balances, and collections by payment method
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Revenue summary }
+
+  /analytics/diagnostics:
+    get:
+      tags: [Analytics]
+      summary: Diagnostic order/report status counts and top requested tests
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Diagnostic statistics }
+
+  /analytics/doctors:
+    get:
+      tags: [Analytics]
+      summary: Doctor appointment volume and completion breakdown
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Doctor statistics }
+
+  /analytics/branches:
+    get:
+      tags: [Analytics]
+      summary: Branch performance metrics
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Branch performance }
