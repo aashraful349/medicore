@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bell,
   Building2,
   ChevronDown,
   LogOut,
@@ -8,14 +9,25 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { useAuth } from '@/hooks/useAuth';
+import { notificationsService } from '@/services/notifications.service';
 import { ROLE_LABELS, type RoleName } from '@/types/auth.types';
 import { cn } from '@/utils/cn';
+
+const ROLE_NOTIFICATIONS_ROUTES: Record<RoleName, string> = {
+  PATIENT: '/patient/notifications',
+  RECEPTIONIST: '/receptionist/notifications',
+  DOCTOR: '/doctor/notifications',
+  LAB_TECHNICIAN: '/laboratory/notifications',
+  LAB_REVIEWER: '/laboratory/reviewer-notifications',
+  ADMIN: '/admin/notifications',
+};
 
 export interface NavItem {
   label: string;
@@ -38,6 +50,14 @@ export function DashboardShell({ role, accentLabel, navItems, profilePath }: Das
   const [logoutDialogMode, setLogoutDialogMode] = useState<'single' | 'all' | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const unreadQuery = useQuery({
+    queryKey: ['notifications-unread-count'],
+    queryFn: () => notificationsService.list({ isRead: false, limit: 1 }),
+    enabled: Boolean(user),
+    retry: false,
+  });
+  const unreadCount = Number(unreadQuery.data?.meta?.unreadCount ?? 0);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -176,6 +196,19 @@ export function DashboardShell({ role, accentLabel, navItems, profilePath }: Das
                 </select>
               </div>
             )}
+
+            <Link
+              to={ROLE_NOTIFICATIONS_ROUTES[role]}
+              aria-label="Notifications"
+              className="relative rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 hover:text-teal-700"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-600 px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </Link>
 
             {/* User Profile Menu */}
             <div className="relative" ref={menuRef}>

@@ -7,12 +7,19 @@ import { LabReviewerLayout } from '@/layouts/LabReviewerLayout';
 import { LabTechnicianLayout } from '@/layouts/LabTechnicianLayout';
 import { PatientLayout } from '@/layouts/PatientLayout';
 import { ReceptionistLayout } from '@/layouts/ReceptionistLayout';
+import { AdminAnalyticsPage } from '@/pages/admin/AdminAnalyticsPage';
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
 import { AppointmentDetailPage } from '@/pages/common/AppointmentDetailPage';
 import { AppointmentsDirectoryPage } from '@/pages/common/AppointmentsDirectoryPage';
+import { BillingPage } from '@/pages/common/BillingPage';
+import { InvoiceDetailPage } from '@/pages/common/InvoiceDetailPage';
 import { LiveQueuePage } from '@/pages/common/LiveQueuePage';
+import { NotificationsPage } from '@/pages/common/NotificationsPage';
 import { BranchDetailPage } from '@/pages/admin/BranchDetailPage';
 import { BranchesDirectoryPage } from '@/pages/admin/BranchesDirectoryPage';
+import { DiagnosticOrderDetailPage } from '@/pages/common/DiagnosticOrderDetailPage';
+import { DiagnosticOrdersPage } from '@/pages/common/DiagnosticOrdersPage';
+import { DiagnosticReportsPage } from '@/pages/common/DiagnosticReportsPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { DoctorDetailPage } from '@/pages/common/DoctorDetailPage';
@@ -67,12 +74,17 @@ export function AppRouter() {
             <Route path="queue" element={<PatientQueueStatusPage />} />
             <Route
               path="reports"
-              element={<SectionPlaceholderPage title="Lab Reports" description="View and download published diagnostic reports." />}
+              element={
+                <DiagnosticReportsPage
+                  title="Published Lab Reports"
+                  description="View and download your published diagnostic reports."
+                  publishedOnly
+                />
+              }
             />
-            <Route
-              path="billing"
-              element={<SectionPlaceholderPage title="Billing & Receipts" description="View invoices, pay online, and download receipts." />}
-            />
+            <Route path="billing" element={<BillingPage />} />
+            <Route path="billing/:invoiceId" element={<InvoiceDetailPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -87,12 +99,10 @@ export function AppRouter() {
             <Route path="doctors/:doctorId" element={<DoctorDetailPage />} />
             <Route path="appointments" element={<AppointmentsDirectoryPage />} />
             <Route path="appointments/:appointmentId" element={<AppointmentDetailPage />} />
-            <Route path="queue" element={<PatientQueueStatusPage />} />
             <Route path="queues" element={<LiveQueuePage />} />
-            <Route
-              path="billing"
-              element={<SectionPlaceholderPage title="Billing & Invoices" description="Generate invoices, record partial payments, and request refunds." />}
-            />
+            <Route path="billing" element={<BillingPage />} />
+            <Route path="billing/:invoiceId" element={<InvoiceDetailPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -107,10 +117,9 @@ export function AppRouter() {
             <Route path="queue" element={<LiveQueuePage />} />
             <Route path="patients" element={<PatientsDirectoryPage />} />
             <Route path="patients/:patientId" element={<PatientDetailPage />} />
-            <Route
-              path="diagnostics"
-              element={<SectionPlaceholderPage title="Diagnostic Orders" description="Order lab tests and review published patient reports." />}
-            />
+            <Route path="diagnostics" element={<DiagnosticOrdersPage />} />
+            <Route path="diagnostics/:orderId" element={<DiagnosticOrderDetailPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -119,14 +128,19 @@ export function AppRouter() {
         <Route element={<ProtectedRoute allowedRoles={['LAB_TECHNICIAN']} />}>
           <Route path="/laboratory" element={<LabTechnicianLayout />}>
             <Route path="technician" element={<LabTechnicianDashboardPage />} />
-            <Route
-              path="samples"
-              element={<SectionPlaceholderPage title="Sample Queue" description="Collect samples and update processing statuses." />}
-            />
+            <Route path="samples" element={<DiagnosticOrdersPage />} />
+            <Route path="samples/:orderId" element={<DiagnosticOrderDetailPage />} />
             <Route
               path="drafts"
-              element={<SectionPlaceholderPage title="Draft Reports" description="Enter results, attach files, and submit reports for review." />}
+              element={
+                <DiagnosticReportsPage
+                  title="Draft Reports"
+                  description="Edit draft reports, attach files, and submit for review."
+                  defaultStatus="DRAFT"
+                />
+              }
             />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -136,12 +150,25 @@ export function AppRouter() {
             <Route path="reviewer" element={<LabReviewerDashboardPage />} />
             <Route
               path="approvals"
-              element={<SectionPlaceholderPage title="Pending Approvals" description="Approve, reject, or request revisions on submitted reports." />}
+              element={
+                <DiagnosticReportsPage
+                  title="Pending Approvals"
+                  description="Approve, reject, or request revisions on submitted reports."
+                  defaultStatus="SUBMITTED_FOR_REVIEW"
+                />
+              }
             />
             <Route
               path="published"
-              element={<SectionPlaceholderPage title="Published Reports" description="Audit released diagnostic reports." />}
+              element={
+                <DiagnosticReportsPage
+                  title="Published Reports"
+                  description="Audit released diagnostic reports."
+                  publishedOnly
+                />
+              }
             />
+            <Route path="reviewer-notifications" element={<NotificationsPage />} />
             <Route path="reviewer-profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -156,14 +183,14 @@ export function AppRouter() {
             <Route path="patients/:patientId" element={<PatientDetailPage />} />
             <Route path="staff" element={<DoctorsDirectoryPage />} />
             <Route path="staff/:doctorId" element={<DoctorDetailPage />} />
-            <Route
-              path="analytics"
-              element={<SectionPlaceholderPage title="Analytics" description="Explore branch, revenue, diagnostic, and doctor analytics." />}
-            />
+            <Route path="billing" element={<BillingPage />} />
+            <Route path="billing/:invoiceId" element={<InvoiceDetailPage />} />
+            <Route path="analytics" element={<AdminAnalyticsPage />} />
             <Route
               path="audit-logs"
               element={<SectionPlaceholderPage title="Audit Logs" description="Inspect immutable system audit trails." />}
             />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>

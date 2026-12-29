@@ -6,7 +6,7 @@
 
 ```text
 medicore/
-├── client/          # Frontend application (reserved for React/Vite client)
+├── client/          # Frontend application (React 19, TypeScript, Vite, Tailwind CSS)
 ├── server/          # Backend REST API, PostgreSQL/Prisma ORM, & Socket.IO server
 ├── docs/            # Shared architecture, ER diagram, OpenAPI spec, & workflow docs
 └── README.md        # Monorepo overview & setup guide
@@ -14,6 +14,7 @@ medicore/
 
 ## Technology Stack
 
+- **Frontend**: React 19, TypeScript (strict mode), Vite 6, Tailwind CSS 4, React Router 7, TanStack Query 5, React Hook Form, Zod, Axios, Recharts, Socket.IO Client
 - **Backend**: Node.js (>=20), Express.js 5, TypeScript (strict mode), Zod, Pino
 - **Database**: PostgreSQL + Prisma ORM v7 (`@prisma/adapter-pg`)
 - **Authentication & Security**: JWT (access + HTTP-only rotated refresh cookies), `scrypt`, `helmet`, `cors`, `express-rate-limit`
@@ -68,14 +69,28 @@ The API listens on `http://localhost:5000` with base prefix `/api/v1` (health ch
 
 ### 4. Frontend (`client/`)
 
-The `client/` directory is currently an empty workspace placeholder awaiting frontend initialization. Once initialized, configure `CORS_ORIGIN` in `server/.env` to match the frontend dev server URL (default: `http://localhost:5173`).
+```bash
+cd client
+npm install
+cp .env.example .env
+
+# Development (http://localhost:5173)
+npm run dev
+
+# Type-check, build, and test
+npm run type-check
+npm run build
+npm test
+```
+
+Ensure `CORS_ORIGIN` in `server/.env` matches the frontend dev server URL (default: `http://localhost:5173`). See [Frontend README](client/README.md) for full details.
 
 ## Documentation Index
 
+- [Frontend README](client/README.md)
 - [Backend README](server/README.md)
 - [OpenAPI 3.0 Specification](docs/openapi.yaml)
 - [ER Diagram & Database Decisions](docs/er-diagram.md)
-- [Authentication & Authorization](docs/authentication.md)
 - [Core Clinical Modules (Branches, Patients, Doctors, Appointments)](docs/api-core-modules.md)
 - [Real-Time Queues (REST & Socket.IO)](docs/queues-realtime.md)
 - [Diagnostic Tests & Lab Reports](docs/diagnostics-workflow.md)
