@@ -16,6 +16,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().trim().min(1).default('15m'),
   JWT_REFRESH_SECRET: z.string().min(16, 'JWT_REFRESH_SECRET must be at least 16 characters'),
   JWT_REFRESH_EXPIRES_IN: z.string().trim().min(1).default('7d'),
+  COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

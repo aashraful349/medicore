@@ -12,7 +12,7 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
     const inputId = id ?? props.name;
     return (
       <div className="space-y-1.5">
-        <label htmlFor={inputId} className="block text-sm font-medium text-slate-700">
+        <label htmlFor={inputId} className="block text-[13px] font-medium text-slate-700">
           {label}
         </label>
         <input
@@ -20,10 +20,10 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
           id={inputId}
           aria-invalid={Boolean(error)}
           className={cn(
-            'block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-offset-0',
+            'block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.02)] transition-all duration-150 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-offset-0 disabled:bg-slate-50 disabled:text-slate-500',
             error
-              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200'
-              : 'border-slate-300 focus:border-teal-600 focus:ring-teal-100',
+              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100'
+              : 'border-slate-200 hover:border-slate-300 focus:border-teal-600 focus:ring-teal-500/15',
             className,
           )}
           {...props}
@@ -48,7 +48,7 @@ export const FormSelect = forwardRef<HTMLSelectElement, FormSelectProps>(
     const selectId = id ?? props.name;
     return (
       <div className="space-y-1.5">
-        <label htmlFor={selectId} className="block text-sm font-medium text-slate-700">
+        <label htmlFor={selectId} className="block text-[13px] font-medium text-slate-700">
           {label}
         </label>
         <select
@@ -56,10 +56,10 @@ export const FormSelect = forwardRef<HTMLSelectElement, FormSelectProps>(
           id={selectId}
           aria-invalid={Boolean(error)}
           className={cn(
-            'block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-offset-0',
+            'block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.02)] transition-all duration-150 focus:outline-none focus:ring-4 focus:ring-offset-0 disabled:bg-slate-50 disabled:text-slate-500',
             error
-              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200'
-              : 'border-slate-300 focus:border-teal-600 focus:ring-teal-100',
+              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100'
+              : 'border-slate-200 hover:border-slate-300 focus:border-teal-600 focus:ring-teal-500/15',
             className,
           )}
           {...props}

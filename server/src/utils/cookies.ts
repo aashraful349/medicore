@@ -8,7 +8,7 @@ export function getRefreshCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
     secure: env.IS_PRODUCTION,
-    sameSite: env.IS_PRODUCTION ? 'strict' : 'lax',
+    sameSite: env.COOKIE_SAME_SITE ?? (env.IS_PRODUCTION ? 'strict' : 'lax'),
     path: `${env.API_PREFIX}/auth`,
     maxAge: parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN),
   };

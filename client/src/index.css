@@ -1,18 +1,90 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-brand-50: #effaf9;
+  --color-brand-100: #d6f3ef;
+  --color-brand-200: #ade6df;
+  --color-brand-500: #14968c;
+  --color-brand-600: #0f7a74;
+  --color-brand-700: #0d6360;
+  --color-brand-800: #0d4f4e;
+  --color-brand-900: #0b3f40;
+  --color-sidebar: #0c1f26;
+  --color-sidebar-muted: #152f39;
+  --color-canvas: #f4f7f9;
+}
+
 @layer base {
   :root {
     color-scheme: light;
+    --surface-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+    --surface-shadow-hover: 0 2px 6px rgba(15, 23, 42, 0.05), 0 10px 24px rgba(15, 23, 42, 0.06);
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f8fafc;
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
     color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 
   button:not(:disabled),
   a[href] {
     cursor: pointer;
   }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modal-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shadow-card {
+  box-shadow: var(--surface-shadow);
+}
+
+.shadow-card-hover {
+  box-shadow: var(--surface-shadow-hover);
 }

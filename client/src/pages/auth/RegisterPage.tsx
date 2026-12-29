@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
@@ -53,8 +54,10 @@ export function RegisterPage() {
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-xl font-semibold text-slate-900">Patient registration</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          Patient registration
+        </h2>
+        <p className="mt-1.5 text-sm text-slate-500">
           Create your centralized MediCore patient profile.
         </p>
       </div>
@@ -62,7 +65,7 @@ export function RegisterPage() {
       {serverError && (
         <div
           role="alert"
-          className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
         >
           {serverError}
         </div>
@@ -134,17 +137,21 @@ export function RegisterPage() {
           {...register('confirmPassword')}
         />
 
-        <Button type="submit" isLoading={isSubmitting} className="w-full">
-          Create account
+        <Button type="submit" size="lg" isLoading={isSubmitting} className="mt-1 w-full">
+          <span>Create account</span>
+          <ArrowRight className="h-4 w-4" />
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <div className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-teal-700 hover:text-teal-800">
+        <Link
+          to="/login"
+          className="font-semibold text-teal-700 transition-colors hover:text-teal-800"
+        >
           Sign in
         </Link>
-      </p>
+      </div>
     </div>
   );
 }

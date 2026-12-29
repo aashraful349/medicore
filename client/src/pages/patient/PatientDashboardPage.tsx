@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, FileText, Receipt } from 'lucide-react';
+import { ArrowUpRight, Calendar, FileText, Receipt } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import { StatCard } from '@/components/common/StatCard';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { DataTable } from '@/components/ui/DataTable';
 import { useAuth } from '@/hooks/useAuth';
@@ -43,13 +45,29 @@ export function PatientDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          Welcome back, {user?.firstName ?? 'Patient'}
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Centralized overview of your appointments, published lab reports, and invoices.
-        </p>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+            Patient Portal
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
+            Welcome back, {user?.firstName ?? 'Patient'}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Centralized overview of your appointments, published lab reports, and invoices.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link to="/patient/reports">
+            <Button variant="outline" size="sm">
+              Lab Reports
+            </Button>
+          </Link>
+          <Link to="/patient/appointments">
+            <Button size="sm">Book Appointment</Button>
+          </Link>
+        </div>
       </div>
 
       {isLoading && <LoadingState message="Loading your MediCore health summary..." />}
@@ -73,18 +91,21 @@ export function PatientDashboardPage() {
               label="Appointments"
               value={totalAppointments}
               hint="Across all MediCore branches"
+              accent="sky"
               icon={<Calendar className="h-5 w-5" />}
             />
             <StatCard
               label="Published Reports"
               value={totalReports}
               hint="Approved diagnostic results"
+              accent="teal"
               icon={<FileText className="h-5 w-5" />}
             />
             <StatCard
               label="Outstanding Balance"
               value={`$${outstandingTotal.toFixed(2)}`}
               hint="Pending invoice balance"
+              accent={outstandingTotal > 0 ? 'amber' : 'emerald'}
               icon={<Receipt className="h-5 w-5" />}
             />
           </div>
@@ -93,6 +114,15 @@ export function PatientDashboardPage() {
             <CardHeader
               title="Recent Appointments"
               description="Your latest scheduled and completed visits."
+              action={
+                <Link
+                  to="/patient/appointments"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800"
+                >
+                  View all
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              }
             />
             <CardContent>
               {(appointmentsQuery.data?.data.length ?? 0) === 0 ? (
@@ -109,7 +139,9 @@ export function PatientDashboardPage() {
                       key: 'number',
                       header: 'Reference',
                       render: (row) => (
-                        <span className="font-medium text-slate-900">{row.appointmentNumber}</span>
+                        <span className="font-semibold text-slate-900 tabular-nums">
+                          {row.appointmentNumber}
+                        </span>
                       ),
                     },
                     {
@@ -128,7 +160,11 @@ export function PatientDashboardPage() {
                     {
                       key: 'status',
                       header: 'Status',
-                      render: (row) => <Badge tone="teal">{row.status}</Badge>,
+                      render: (row) => (
+                        <Badge tone="teal" dot>
+                          {row.status}
+                        </Badge>
+                      ),
                     },
                   ]}
                 />
