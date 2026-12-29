@@ -13,6 +13,7 @@ export function createApp(): Application {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
 
   app.use(helmet());
   app.use(
@@ -40,6 +41,15 @@ export function createApp(): Application {
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      message: 'MediCore API is running',
+      apiPrefix: env.API_PREFIX,
+      health: `${env.API_PREFIX}/health`,
+    });
+  });
+
   app.use(env.API_PREFIX, apiRouter);
 
   app.use(notFoundHandler);
@@ -49,3 +59,4 @@ export function createApp(): Application {
 }
 
 export const app = createApp();
+export default app;

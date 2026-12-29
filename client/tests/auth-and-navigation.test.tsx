@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
@@ -215,7 +215,8 @@ describe('MediCore Frontend Authentication & Role Navigation', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: navLabel })).toBeInTheDocument();
+    const roleNav = screen.getByRole('navigation', { name: /role navigation/i });
+    expect(within(roleNav).getByRole('link', { name: navLabel })).toBeInTheDocument();
 
     if (role !== 'PATIENT') {
       expect(screen.getByLabelText(/active branch/i)).toBeInTheDocument();
